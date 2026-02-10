@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公交线路查询系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            font-family: Arial, sans-serif;
+        }
+
+        #container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 控制面板 */
+        #control-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            z-index: 1000;
+            min-width: 300px;
+            display: none; /* 默认隐藏 */
+        }
+
+        #control-panel h2 {
+            margin-bottom: 15px;
+            font-size: 18px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        /* 输入框内部按钮容器 */
+        .input-with-button {
+            position: relative;
+            width: 100%;
+        }
+
+        .input-with-button input {
+            width: 100%;
+            padding: 8px;
+            padding-right: 85px; /* 为右侧按钮留出空间 */
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        /* 输入框内部按钮 */
+        .input-inner-btn {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            padding: 4px 8px;
+            background: #f0f0f0;
+            color: #666;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+
+        .input-inner-btn:hover {
+            background: #1890ff;
+            color: white;
+            border-color: #1890ff;
+        }
+
+        #search-btn {
+            width: 100%;
+            padding: 10px;
+            background: #1890ff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        #search-btn:hover {
+            background: #40a9ff;
+        }
+
+        #search-btn:disabled {
+            background: #d9d9d9;
+            cursor: not-allowed;
+        }
+
+        /* FAB 悬浮按钮 */
+        #fit-view-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            width: 56px;
+            height: 56px;
+            background: #1890ff;
+            border-radius: 50%;
+            border: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+            transition: all 0.3s;
+        }
+
+        #fit-view-btn:hover {
+            background: #40a9ff;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+            transform: scale(1.05);
+        }
+
+        #fit-view-btn svg {
+            width: 24px;
+            height: 24px;
+            fill: white;
+        }
+
+        #fit-view-btn.show {
+            display: flex;
+        }
+
+        /* 上一个/下一个按钮容器 */
+        .nav-buttons-container {
+            position: absolute;
+            bottom: 100px;
+            right: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1001;
+        }
+
+        /* 导航按钮样式 */
+        .nav-route-btn {
+            width: 56px;
+            height: 56px;
+            background: #52c41a;
+            border-radius: 50%;
+            border: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+            transition: all 0.3s;
+        }
+
+        .nav-route-btn:hover {
+            background: #73d13d;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+            transform: scale(1.05);
+        }
+
+        .nav-route-btn:disabled {
+            background: #d9d9d9;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .nav-route-btn:disabled:hover {
+            background: #d9d9d9;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transform: none;
+        }
+
+        .nav-route-btn svg {
+            width: 24px;
+            height: 24px;
+            fill: white;
+        }
+
+        .nav-route-btn.show {
+            display: flex;
+        }
+
+        /* 线路信息面板 */
+        #route-info {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffffff;
+            padding: 12px 24px;
+            padding-right: 50px;
+            border: 2px solid #1890ff;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            z-index: 10000;
+            display: none;
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            white-space: nowrap;
+        }
+
+        #route-info.show {
+            display: block !important;
+        }
+
+        #route-text {
+            display: inline;
+            margin-right: 10px;
+        }
+
+        /* 删除按钮 */
+        #clear-route-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: #ff4d4f;
+            color: white;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            line-height: 1;
+            transition: all 0.3s;
+        }
+
+        #clear-route-btn:hover {
+            background: #ff7875;
+            transform: translateY(-50%) scale(1.1);
+        }
+
+        #clear-route-btn:active {
+            transform: translateY(-50%) scale(0.95);
+        }
+
+        /* Toast 提示 */
+        #toast {
+            position: fixed;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 10002;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        #toast.show {
+            display: flex;
+        }
+
+        #toast.hide {
+            animation: fadeOut 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        @keyframes fadeOut {
+            from {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+            to {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.9);
+            }
+        }
+
+        #toast-icon {
+            margin-right: 8px;
+            font-size: 16px;
+        }
+
+        /* 城市选择弹出层 */
+        #city-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease-out;
+        }
+
+        #city-modal.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        .city-modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            min-width: 400px;
+            max-width: 90%;
+            transform: scale(0.9);
+            transition: transform 0.3s ease-out;
+        }
+
+        #city-modal.show .city-modal-content {
+            transform: scale(1);
+        }
+
+        .city-modal-content h2 {
+            margin-bottom: 20px;
+            font-size: 20px;
+            color: #333;
+            text-align: center;
+        }
+
+        .city-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .city-item {
+            padding: 12px;
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .city-item:hover {
+            background: #1890ff;
+            color: white;
+            border-color: #1890ff;
+        }
+
+        .city-item.selected {
+            background: #1890ff;
+            color: white;
+            border-color: #1890ff;
+        }
+
+        .city-custom-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .city-modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .city-modal-buttons button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .city-confirm-btn {
+            background: #1890ff;
+            color: white;
+        }
+
+        .city-confirm-btn:hover {
+            background: #40a9ff;
+        }
+
+        .city-confirm-btn:disabled {
+            background: #d9d9d9;
+            cursor: not-allowed;
+        }
+
+        /* 公交线路列表弹出层 */
+        #route-list-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease-out;
+        }
+
+        #route-list-modal.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        .route-list-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            min-width: 500px;
+            max-width: 90%;
+            max-height: 80vh;
+            transform: scale(0.9);
+            transition: transform 0.3s ease-out;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #route-list-modal.show .route-list-content {
+            transform: scale(1);
+        }
+
+        .route-list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .route-list-header h2 {
+            margin: 0;
+            font-size: 20px;
+            color: #333;
+            text-align: center;
+            flex: 1;
+        }
+
+        .route-list-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+
+        .route-list-close:hover {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .route-list-container {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            max-height: 60vh;
+            border: 1px solid #e8e8e8;
+            border-radius: 4px;
+        }
+
+        .route-list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            padding-left: 13px; /* 预留3px给左边框，避免高度变化 */
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+            box-sizing: border-box;
+        }
+
+        .route-list-item:hover {
+            background: #e6f7ff;
+            border-left: 3px solid #1890ff;
+            padding-left: 16px; /* 通过padding增加而不是translate，避免超出容器 */
+            box-shadow: 0 2px 8px rgba(24, 144, 255, 0.15);
+        }
+
+        .route-list-item:hover .route-list-item-name {
+            color: #1890ff;
+            font-weight: 500;
+        }
+
+        .route-list-item:hover .route-list-item-distance {
+            color: #1890ff;
+            font-weight: 500;
+        }
+
+        .route-list-item:last-child {
+            border-bottom: none;
+        }
+
+        .route-list-item-name {
+            font-size: 14px;
+            color: #333;
+            flex: 1;
+            transition: all 0.3s ease;
+        }
+
+        .route-list-item-distance {
+            font-size: 12px;
+            color: #999;
+            margin-left: 10px;
+            min-width: 80px;
+            text-align: right;
+            transition: all 0.3s ease;
+        }
+
+        .route-list-loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .route-list-empty {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .route-list-error {
+            text-align: center;
+            padding: 40px;
+            color: #ff4d4f;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="map"></div>
+
+        <!-- 线路信息面板 -->
+        <div id="route-info">
+            <span id="route-text"></span>
+            <button id="clear-route-btn" title="清除线路">×</button>
+        </div>
+
+        <!-- 控制面板 -->
+        <div id="control-panel">
+            <h2>公交线路查询</h2>
+            <div class="form-group">
+                <label for="keywords">线路名称：</label>
+                <div class="input-with-button">
+                    <input type="text" id="keywords" placeholder="例如：117" value="117">
+                    <button type="button" id="route-type-btn" class="input-inner-btn">公交路线</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="city">城市：</label>
+                <input type="text" id="city" placeholder="例如：沈阳" readonly style="cursor: pointer;" title="点击重新选择城市">
+            </div>
+            <button id="search-btn">查询线路</button>
+        </div>
+
+        <!-- 导航按钮容器 -->
+        <div class="nav-buttons-container">
+            <button id="prev-route-btn" class="nav-route-btn" title="上一条路线">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/>
+                </svg>
+            </button>
+            <button id="next-route-btn" class="nav-route-btn" title="下一条路线">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- FAB 悬浮按钮 -->
+        <button id="fit-view-btn" title="适应屏幕">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>
+            </svg>
+        </button>
+
+        <!-- Toast 提示 -->
+        <div id="toast">
+            <span id="toast-icon"></span>
+            <span id="toast-message"></span>
+        </div>
+
+        <!-- 城市选择弹出层 -->
+        <div id="city-modal">
+            <div class="city-modal-content">
+                <h2>选择城市</h2>
+                <div class="city-grid" id="city-grid">
+                    <div class="city-item" data-city="北京">北京</div>
+                    <div class="city-item" data-city="上海">上海</div>
+                    <div class="city-item" data-city="广州">广州</div>
+                    <div class="city-item" data-city="深圳">深圳</div>
+                    <div class="city-item" data-city="杭州">杭州</div>
+                    <div class="city-item" data-city="成都">成都</div>
+                    <div class="city-item" data-city="重庆">重庆</div>
+                    <div class="city-item" data-city="武汉">武汉</div>
+                    <div class="city-item" data-city="西安">西安</div>
+                    <div class="city-item" data-city="南京">南京</div>
+                    <div class="city-item" data-city="沈阳">沈阳</div>
+                    <div class="city-item" data-city="大连">大连</div>
+                </div>
+                <input type="text" class="city-custom-input" id="custom-city-input" placeholder="或输入其他城市名称">
+                <div class="city-modal-buttons">
+                    <button class="city-confirm-btn" id="city-confirm-btn">确认</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 公交线路列表弹出层 -->
+        <div id="route-list-modal">
+            <div class="route-list-content">
+                <div class="route-list-header">
+                    <h2 id="route-list-title">公交线路列表</h2>
+                    <button class="route-list-close" id="route-list-close">×</button>
+                </div>
+                <div class="route-list-container" id="route-list-container">
+                    <div class="route-list-loading">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 高德地图 -->
+    <script type="text/javascript">
+        window._AMapSecurityConfig = {
+            securityJsCode: '<%= securityJsCode %>',
+        }
+    </script>
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=<%= apiKey %>"></script>
+
+    <script type="text/javascript">
+        // 初始化地图
+        const map = new AMap.Map('map', {
+            viewMode: '2D',
+            zoom: 11,
+            center: [123.4314747, 41.8056988], // 沈阳
+            showLabel: true, // 显示地图标签，提供更多上下文信息
+            features: ['bg', 'road', 'building'], // 显示基础地理要素
+        });
+
+        // 存储当前显示的折线对象
+        let currentPolyline = null;
+        // 存储当前显示的标记点
+        let currentMarkers = [];
+        // 存储bounds数据
+        let currentBounds = null;
+        // 存储从"公交路线"按钮获取的所有路线列表
+        let allRoutesList = [];
+        // 当前显示的路线在列表中的索引
+        let currentRouteIndex = -1;
+
+        // DOM 元素
+        const searchBtn = document.getElementById('search-btn');
+        const keywordsInput = document.getElementById('keywords');
+        const cityInput = document.getElementById('city');
+        const fitViewBtn = document.getElementById('fit-view-btn');
+        const routeInfo = document.getElementById('route-info');
+        const routeText = document.getElementById('route-text');
+        const clearRouteBtn = document.getElementById('clear-route-btn');
+        const toast = document.getElementById('toast');
+        const toastIcon = document.getElementById('toast-icon');
+        const toastMessage = document.getElementById('toast-message');
+        const controlPanel = document.getElementById('control-panel');
+        const cityModal = document.getElementById('city-modal');
+        const cityGrid = document.getElementById('city-grid');
+        const customCityInput = document.getElementById('custom-city-input');
+        const cityConfirmBtn = document.getElementById('city-confirm-btn');
+        const routeTypeBtn = document.getElementById('route-type-btn');
+        const routeListModal = document.getElementById('route-list-modal');
+        const routeListTitle = document.getElementById('route-list-title');
+        const routeListClose = document.getElementById('route-list-close');
+        const routeListContainer = document.getElementById('route-list-container');
+        const prevRouteBtn = document.getElementById('prev-route-btn');
+        const nextRouteBtn = document.getElementById('next-route-btn');
+
+        let selectedCity = '';
+
+        // 初始化时禁用确认按钮
+        cityConfirmBtn.disabled = true;
+
+        // 显示 Toast 提示
+        function showToast(message, icon = '') {
+            toastIcon.textContent = icon;
+            toastMessage.textContent = message;
+            toast.classList.remove('hide');
+            toast.classList.add('show');
+
+            // 2秒后自动隐藏
+            setTimeout(() => {
+                toast.classList.remove('show');
+                toast.classList.add('hide');
+            }, 2000);
+        }
+
+        // 清除线路按钮点击事件
+        clearRouteBtn.addEventListener('click', () => {
+            // 清除折线
+            if (currentPolyline) {
+                map.remove(currentPolyline);
+                currentPolyline = null;
+            }
+
+            // 清除标记点
+            if (currentMarkers.length > 0) {
+                map.remove(currentMarkers);
+                currentMarkers = [];
+            }
+
+            // 清除bounds数据
+            currentBounds = null;
+
+            // 清除路线列表和索引
+            allRoutesList = [];
+            currentRouteIndex = -1;
+
+            // 隐藏FAB按钮、导航按钮和信息面板
+            fitViewBtn.classList.remove('show');
+            prevRouteBtn.classList.remove('show');
+            nextRouteBtn.classList.remove('show');
+            routeInfo.classList.remove('show');
+        });
+
+        // 城市选择相关功能
+        // 检查localStorage中是否有城市信息
+        function checkCityInStorage() {
+            const savedCity = localStorage.getItem('city');
+            if (savedCity) {
+                // 有城市信息，填入输入框并显示控制面板
+                cityInput.value = savedCity;
+                controlPanel.style.display = 'block';
+            } else {
+                // 没有城市信息，隐藏控制面板，显示城市选择弹出层
+                controlPanel.style.display = 'none';
+                cityModal.classList.add('show');
+            }
+        }
+
+        // 城市网格项点击事件
+        cityGrid.addEventListener('click', (e) => {
+            if (e.target.classList.contains('city-item')) {
+                // 移除之前的选中状态
+                document.querySelectorAll('.city-item').forEach(item => {
+                    item.classList.remove('selected');
+                });
+
+                // 添加选中状态
+                e.target.classList.add('selected');
+
+                // 保存选中的城市
+                selectedCity = e.target.getAttribute('data-city');
+
+                // 清空自定义输入框
+                customCityInput.value = '';
+
+                // 启用确认按钮
+                cityConfirmBtn.disabled = false;
+            }
+        });
+
+        // 自定义城市输入框事件
+        customCityInput.addEventListener('input', (e) => {
+            const value = e.target.value.trim();
+
+            if (value) {
+                // 移除城市网格的选中状态
+                document.querySelectorAll('.city-item').forEach(item => {
+                    item.classList.remove('selected');
+                });
+
+                selectedCity = value;
+                cityConfirmBtn.disabled = false;
+            } else {
+                selectedCity = '';
+                cityConfirmBtn.disabled = true;
+            }
+        });
+
+        // 确认按钮点击事件
+        cityConfirmBtn.addEventListener('click', () => {
+            if (selectedCity) {
+                // 保存到localStorage
+                localStorage.setItem('city', selectedCity);
+
+                // 填入城市输入框
+                cityInput.value = selectedCity;
+
+                // 隐藏弹出层
+                cityModal.classList.remove('show');
+
+                // 显示控制面板
+                controlPanel.style.display = 'block';
+
+                showToast(`已选择城市：${selectedCity}`, '🏙️');
+            }
+        });
+
+        // 初始化时检查城市
+        checkCityInStorage();
+
+        // 城市输入框点击事件 - 重新选择城市
+        cityInput.addEventListener('click', () => {
+            // 显示城市选择弹出层
+            cityModal.classList.add('show');
+
+            // 如果已有城市，高亮显示
+            const currentCity = localStorage.getItem('city');
+            if (currentCity) {
+                // 检查是否在预设城市列表中
+                const cityItems = document.querySelectorAll('.city-item');
+                let foundInGrid = false;
+
+                cityItems.forEach(item => {
+                    const itemCity = item.getAttribute('data-city');
+                    if (itemCity === currentCity) {
+                        item.classList.add('selected');
+                        selectedCity = currentCity;
+                        customCityInput.value = '';
+                        cityConfirmBtn.disabled = false;
+                        foundInGrid = true;
+                    } else {
+                        item.classList.remove('selected');
+                    }
+                });
+
+                // 如果不在预设列表中，填入自定义输入框
+                if (!foundInGrid) {
+                    customCityInput.value = currentCity;
+                    selectedCity = currentCity;
+                    cityConfirmBtn.disabled = false;
+                }
+            }
+        });
+
+        // 公交路线按钮点击事件 - 显示公交线路列表
+        routeTypeBtn.addEventListener('click', async (e) => {
+            e.preventDefault(); // 防止触发表单提交
+
+            // 获取当前选择的城市
+            const city = localStorage.getItem('city');
+
+            if (!city) {
+                showToast('请先选择城市', '⚠️');
+                return;
+            }
+
+            // 显示弹出层
+            routeListModal.classList.add('show');
+            routeListTitle.textContent = `${city} - 公交线路列表（按里程排序）`;
+
+            // 重置容器内容为加载状态
+            routeListContainer.innerHTML = '<div class="route-list-loading">加载中...</div>';
+
+            try {
+                // 调用后端API获取该城市的所有公交线路
+                const response = await fetch(`/api/bus/routes?city=${encodeURIComponent(city)}`);
+                const data = await response.json();
+
+                if (data.status === '1' && data.routes && data.routes.length > 0) {
+                    // 保存路线列表到全局变量
+                    allRoutesList = data.routes;
+
+                    // 更新标题为"{城市}的XX条公交线路信息"
+                    routeListTitle.textContent = `${city}的${data.routes.length}条公交线路信息`;
+
+                    // 显示线路列表
+                    routeListContainer.innerHTML = '';
+
+                    data.routes.forEach((route, index) => {
+                        const item = document.createElement('div');
+                        item.className = 'route-list-item';
+
+                        const distanceNum = parseFloat(route.distance) || 0;
+                        const distanceText = distanceNum > 0 ? `${distanceNum.toFixed(1)} km` : '未知';
+
+                        item.innerHTML = `
+                            <span class="route-list-item-name">${route.name}</span>
+                            <span class="route-list-item-distance">${distanceText}</span>
+                        `;
+
+                        // 点击线路项，直接显示该路线
+                        item.addEventListener('click', async () => {
+                            // 隐藏弹出层
+                            routeListModal.classList.remove('show');
+
+                            // 设置当前索引
+                            currentRouteIndex = index;
+
+                            // 查询并显示该路线
+                            await showRouteByName(route.name);
+                        });
+
+                        routeListContainer.appendChild(item);
+                    });
+
+                    console.log(`显示 ${data.routes.length} 条公交线路`);
+                } else {
+                    // 无数据时更新标题
+                    routeListTitle.textContent = `${city}的0条线路`;
+                    routeListContainer.innerHTML = '<div class="route-list-empty">该城市暂无公交线路数据</div>';
+                    // 清空全局列表
+                    allRoutesList = [];
+                }
+            } catch (error) {
+                console.error('获取公交线路列表失败:', error);
+                routeListTitle.textContent = `${city}的0条线路`;
+                routeListContainer.innerHTML = '<div class="route-list-error">获取线路列表失败，请稍后重试</div>';
+                // 清空全局列表
+                allRoutesList = [];
+            }
+        });
+
+        // 关闭公交线路列表弹出层
+        routeListClose.addEventListener('click', () => {
+            routeListModal.classList.remove('show');
+        });
+
+        // 点击弹出层背景关闭
+        routeListModal.addEventListener('click', (e) => {
+            if (e.target === routeListModal) {
+                routeListModal.classList.remove('show');
+            }
+        });
+
+        // FAB 按钮点击事件
+        fitViewBtn.addEventListener('click', () => {
+            if (currentBounds) {
+                // 解析bounds字符串: "经度1,纬度1;经度2,纬度2"
+                const points = currentBounds.split(';');
+                if (points.length === 2) {
+                    const [lng1, lat1] = points[0].split(',').map(Number);
+                    const [lng2, lat2] = points[1].split(',').map(Number);
+                    const bounds = new AMap.Bounds(
+                        [lng1, lat1],
+                        [lng2, lat2]
+                    );
+                    map.setBounds(bounds);
+                }
+            } else if (currentPolyline) {
+                // 如果没有bounds，使用setFitView
+                map.setFitView([currentPolyline], false, [60, 60, 60, 60]);
+            }
+        });
+
+        // 查询按钮点击事件
+        searchBtn.addEventListener('click', async () => {
+            const keywords = keywordsInput.value.trim();
+            // 直接从localStorage读取城市，确保使用用户选择的城市
+            const city = localStorage.getItem('city') || '';
+
+            if (!keywords) {
+                showToast('请输入线路名称', '⚠️');
+                return;
+            }
+
+            if (!city) {
+                showToast('请先选择城市', '⚠️');
+                // 重新显示城市选择弹出层
+                controlPanel.style.display = 'none';
+                cityModal.classList.add('show');
+                return;
+            }
+
+            // 禁用按钮，显示加载状态
+            searchBtn.disabled = true;
+            searchBtn.textContent = '查询中...';
+
+            try {
+                // 调用后端 API
+                const response = await fetch(`/api/bus/lines?keywords=${encodeURIComponent(keywords)}&city=${encodeURIComponent(city)}&page=1&offset=20&extensions=all`);
+                const data = await response.json();
+
+                if (data.status === '1' && data.buslines && data.buslines.length > 0) {
+                    // 输入框查询：清空全局列表，不显示导航按钮
+                    allRoutesList = [];
+                    currentRouteIndex = -1;
+
+                    // 使用第一条线路
+                    const busLine = data.buslines[0];
+                    console.log('使用线路:', busLine.name, busLine);
+
+                    // 检查是否为地铁线路
+                    if (busLine.type === '地铁') {
+                        showToast('该路线为地铁线路，暂不支持显示', '🚇');
+                        fitViewBtn.classList.remove('show');
+                        routeInfo.classList.remove('show');
+                        return;
+                    }
+
+                    // 显示数据来源提示
+                    if (data.source === 'database') {
+                        showToast('数据来源: 本地数据库', '📊');
+                    } else if (data.source === 'api') {
+                        showToast('数据来源: 高德API', '🌐');
+                    }
+
+                    // 渲染折线到地图
+                    renderBusLinePolyline(busLine);
+
+                    // 隐藏导航按钮
+                    prevRouteBtn.classList.remove('show');
+                    nextRouteBtn.classList.remove('show');
+                } else {
+                    // 无数据时提示用户
+                    console.log('未找到相关线路');
+                    showToast('未找到该公交线路，请检查线路名称或城市', '❌');
+                    fitViewBtn.classList.remove('show');
+                    prevRouteBtn.classList.remove('show');
+                    nextRouteBtn.classList.remove('show');
+                    routeInfo.classList.remove('show');
+                }
+            } catch (error) {
+                console.error('查询失败:', error);
+                showToast('查询失败，请稍后重试', '⚠️');
+                fitViewBtn.classList.remove('show');
+                prevRouteBtn.classList.remove('show');
+                nextRouteBtn.classList.remove('show');
+                routeInfo.classList.remove('show');
+            } finally {
+                searchBtn.disabled = false;
+                searchBtn.textContent = '查询线路';
+            }
+        });
+
+        // 更新导航按钮状态
+        function updateNavButtonsState() {
+            if (allRoutesList.length === 0) {
+                // 没有线路，不显示导航按钮
+                prevRouteBtn.classList.remove('show');
+                nextRouteBtn.classList.remove('show');
+                return;
+            }
+
+            // 显示导航按钮
+            prevRouteBtn.classList.add('show');
+            nextRouteBtn.classList.add('show');
+
+            // 更新按钮禁用状态
+            prevRouteBtn.disabled = (currentRouteIndex <= 0);
+            nextRouteBtn.disabled = (currentRouteIndex >= allRoutesList.length - 1);
+        }
+
+        // 根据路线名称查询并显示路线
+        async function showRouteByName(routeName) {
+            const city = localStorage.getItem('city') || '';
+
+            if (!city) {
+                showToast('请先选择城市', '⚠️');
+                return;
+            }
+
+            try {
+                // 调用后端 API
+                const response = await fetch(`/api/bus/lines?keywords=${encodeURIComponent(routeName)}&city=${encodeURIComponent(city)}&page=1&offset=20&extensions=all`);
+                const data = await response.json();
+
+                if (data.status === '1' && data.buslines && data.buslines.length > 0) {
+                    const busLine = data.buslines[0];
+                    console.log('使用线路:', busLine.name, busLine);
+
+                    // 检查是否为地铁线路
+                    if (busLine.type === '地铁') {
+                        showToast('该路线为地铁线路，暂不支持显示', '🚇');
+                        fitViewBtn.classList.remove('show');
+                        prevRouteBtn.classList.remove('show');
+                        nextRouteBtn.classList.remove('show');
+                        routeInfo.classList.remove('show');
+                        return;
+                    }
+
+                    // 渲染折线到地图
+                    renderBusLinePolyline(busLine);
+
+                    // 更新导航按钮状态
+                    updateNavButtonsState();
+
+                    // 显示数据来源提示
+                    if (data.source === 'database') {
+                        showToast(`已显示: ${routeName} (数据来源: 本地数据库)`, '📊');
+                    } else if (data.source === 'api') {
+                        showToast(`已显示: ${routeName} (数据来源: 高德API)`, '🌐');
+                    }
+                } else {
+                    showToast('未找到该公交线路', '❌');
+                    fitViewBtn.classList.remove('show');
+                    prevRouteBtn.classList.remove('show');
+                    nextRouteBtn.classList.remove('show');
+                    routeInfo.classList.remove('show');
+                }
+            } catch (error) {
+                console.error('查询失败:', error);
+                showToast('查询失败，请稍后重试', '⚠️');
+                fitViewBtn.classList.remove('show');
+                prevRouteBtn.classList.remove('show');
+                nextRouteBtn.classList.remove('show');
+                routeInfo.classList.remove('show');
+            }
+        }
+
+        // 上一个路线按钮点击事件
+        prevRouteBtn.addEventListener('click', async () => {
+            if (currentRouteIndex > 0 && allRoutesList.length > 0) {
+                currentRouteIndex--;
+                const route = allRoutesList[currentRouteIndex];
+                console.log('切换到上一条线路:', route.name, `索引: ${currentRouteIndex}`);
+
+                // 查询并显示该路线
+                await showRouteByName(route.name);
+            }
+        });
+
+        // 下一个路线按钮点击事件
+        nextRouteBtn.addEventListener('click', async () => {
+            if (currentRouteIndex < allRoutesList.length - 1 && allRoutesList.length > 0) {
+                currentRouteIndex++;
+                const route = allRoutesList[currentRouteIndex];
+                console.log('切换到下一条线路:', route.name, `索引: ${currentRouteIndex}`);
+
+                // 查询并显示该路线
+                await showRouteByName(route.name);
+            }
+        });
+
+        // 渲染公交线路折线
+        function renderBusLinePolyline(busLine) {
+            // 清除之前的折线
+            if (currentPolyline) {
+                map.remove(currentPolyline);
+                currentPolyline = null;
+            }
+
+            // 清除之前的标记点
+            if (currentMarkers.length > 0) {
+                map.remove(currentMarkers);
+                currentMarkers = [];
+            }
+
+            // 清除bounds数据
+            currentBounds = null;
+
+            // 获取并保存bounds数据
+            if (busLine.bounds) {
+                currentBounds = busLine.bounds;
+                console.log('线路bounds:', currentBounds);
+            }
+
+            // 获取 polyline 数据
+            const polyline = busLine.polyline;
+            if (!polyline) {
+                console.error('该线路没有 polyline 数据');
+                fitViewBtn.classList.remove('show');
+                routeInfo.classList.remove('show');
+                return;
+            }
+
+            // 解析 polyline 字符串
+            // 格式: "经度,纬度;经度,纬度;..."
+            let path = [];
+            if (typeof polyline === 'string') {
+                // 按分号分割每个坐标点
+                const points = polyline.split(';');
+                path = points.map(point => {
+                    const [lng, lat] = point.split(',').map(Number);
+                    return [lng, lat];
+                }).filter(point => point[0] && point[1]); // 过滤无效坐标
+            } else if (Array.isArray(polyline)) {
+                // 如果已经是坐标数组
+                path = polyline;
+            } else {
+                console.error('不支持的 polyline 格式:', typeof polyline);
+                fitViewBtn.classList.remove('show');
+                routeInfo.classList.remove('show');
+                return;
+            }
+
+            if (path.length === 0) {
+                console.error('解析后的路径为空');
+                fitViewBtn.classList.remove('show');
+                routeInfo.classList.remove('show');
+                return;
+            }
+
+            // 根据 busstops 在首尾添加站点坐标，并绘制所有站点
+            if (busLine.busstops && busLine.busstops.length > 0) {
+                const busstops = busLine.busstops;
+
+                // 遍历所有站点，创建圆形标记
+                busstops.forEach((stop, index) => {
+                    if (stop.location) {
+                        const [lng, lat] = stop.location.split(',').map(Number);
+                        if (lng && lat) {
+                            // 创建圆形标记 - 增大尺寸以使其更可见
+                            const circle = new AMap.Circle({
+                                center: [lng, lat],
+                                radius: 8, // 半径8米，增大后的尺寸，在所有缩放级别都更可见
+                                strokeColor: '#1890ff', // 蓝色边框，更醒目
+                                strokeWeight: 2,
+                                strokeOpacity: 1,
+                                fillColor: '#ffffff', // 白色填充
+                                fillOpacity: 1,
+                                zIndex: 100, // 设置较高的z-index，确保圆形显示在折线上方
+                                bubble: true // 允许鼠标事件穿透
+                            });
+
+                            // 添加站点名称标签
+                            circle.setExtData({
+                                name: stop.name || `站点${index + 1}`,
+                                index: index
+                            });
+
+                            // 创建文本标记显示站点名称 - 优化样式以提高可见性
+                            const text = new AMap.Text({
+                                text: stop.name || `站点${index + 1}`,
+                                position: [lng, lat],
+                                anchor: 'bottom-center', // 设置锚点为底部中心
+                                style: {
+                                    'background-color': 'rgba(255, 255, 255, 0.95)', // 提高不透明度
+                                    'border': '2px solid #1890ff', // 使用蓝色边框，更醒目
+                                    'border-radius': '4px',
+                                    'padding': '4px 8px', // 增加内边距
+                                    'font-size': '13px', // 稍微增大字号
+                                    'font-weight': 'bold', // 加粗字体
+                                    'color': '#333',
+                                    'box-shadow': '0 2px 4px rgba(0,0,0,0.2)', // 添加阴影
+                                    'white-space': 'nowrap' // 防止换行
+                                },
+                                zIndex: 101,
+                                visible: true // 确保可见
+                            });
+
+                            currentMarkers.push(circle);
+                            currentMarkers.push(text);
+
+                            // 为首尾站点添加 Marker 标记
+                            if (index === 0) {
+                                // 起点 Marker
+                                const startMarker = new AMap.Marker({
+                                    position: [lng, lat],
+                                    icon: new AMap.Icon({
+                                        size: new AMap.Size(25, 34),
+                                        image: 'https://webapi.amap.com/theme/v1.3/markers/n/start.png',
+                                        imageSize: new AMap.Size(25, 34)
+                                    }),
+                                    title: stop.name || '起点',
+                                    zIndex: 102
+                                });
+                                currentMarkers.push(startMarker);
+                                console.log('添加起点 Marker:', stop.name);
+                            } else if (index === busstops.length - 1) {
+                                // 终点 Marker
+                                const endMarker = new AMap.Marker({
+                                    position: [lng, lat],
+                                    icon: new AMap.Icon({
+                                        size: new AMap.Size(25, 34),
+                                        image: 'https://webapi.amap.com/theme/v1.3/markers/n/end.png',
+                                        imageSize: new AMap.Size(25, 34)
+                                    }),
+                                    title: stop.name || '终点',
+                                    zIndex: 102
+                                });
+                                currentMarkers.push(endMarker);
+                                console.log('添加终点 Marker:', stop.name);
+                            }
+                            if (index === 0) {
+                                // 在路径开头添加起点坐标
+                                path.unshift([lng, lat]);
+                                console.log('添加起点站点:', stop.name, [lng, lat]);
+                            } else if (index === busstops.length - 1) {
+                                // 在路径末尾添加终点坐标
+                                path.push([lng, lat]);
+                                console.log('添加终点站点:', stop.name, [lng, lat]);
+                            }
+                        }
+                    }
+                });
+
+                console.log(`共添加 ${busstops.length} 个站点的圆形标记`);
+            }
+
+            console.log('折线路径点数量:', path.length);
+            console.log('第一个坐标点:', path[0]);
+            console.log('最后一个坐标点:', path[path.length - 1]);
+
+            // 计算线路总里程
+            let totalDistance = 0;
+            for (let i = 0; i < path.length - 1; i++) {
+                const point1 = new AMap.LngLat(path[i][0], path[i][1]);
+                const point2 = new AMap.LngLat(path[i + 1][0], path[i + 1][1]);
+                const distance = point1.distance(point2); // 返回单位：米
+                totalDistance += distance;
+            }
+
+            // 转换为公里并打印
+            const distanceInKm = (totalDistance / 1000).toFixed(2);
+            console.log(`线路总里程: ${distanceInKm} 公里 (${totalDistance.toFixed(2)} 米)`);
+
+            // 创建折线对象 - 优化样式
+            currentPolyline = new AMap.Polyline({
+                path: path,
+                borderWeight: 2,
+                strokeColor: '#1890ff', // 使用蓝色更醒目
+                lineJoin: 'round',
+                strokeOpacity: 0.9, // 提高不透明度
+                strokeStyle: 'solid',
+                strokeWeight: 6, // 增加线宽
+                zIndex: 50 // 设置层级
+            });
+
+            // 将折线和标记点添加到地图
+            map.add(currentPolyline);
+            if (currentMarkers.length > 0) {
+                map.add(currentMarkers);
+            }
+
+            // 更新并显示线路信息
+            const stationCount = busLine.busstops ? busLine.busstops.length : 0;
+            const routeName = busLine.name || '未知线路';
+            const infoText = `${routeName}: 共${stationCount}站, ${distanceInKm}公里`;
+
+            console.log('更新线路信息:', infoText);
+            console.log('routeText元素:', routeText);
+            console.log('routeInfo元素:', routeInfo);
+
+            // 直接设置文本内容
+            routeText.textContent = infoText;
+
+            // 显示信息面板
+            routeInfo.classList.add('show');
+
+            console.log('信息面板是否显示:', routeInfo.classList.contains('show'));
+
+            // 显示FAB按钮
+            fitViewBtn.classList.add('show');
+
+            // 调整地图视野以适应折线
+            map.setFitView([currentPolyline], false, [60, 60, 60, 60]);
+        }
+    </script>
+</body>
+</html>
